@@ -37,6 +37,7 @@
       z-index: 0;
       overflow: hidden;
       pointer-events: none;
+      contain: strict;
       background:
         radial-gradient(ellipse 60% 40% at 15% 10%, rgba(168, 85, 247, 0.45), transparent 70%),
         radial-gradient(ellipse 55% 35% at 90% 35%, rgba(57, 255, 136, 0.22), transparent 70%),
@@ -55,9 +56,12 @@
     .galaxy .nebula {
       position: absolute;
       inset: -20%;
+      /* Soft blobs (no blur filter) that rotate on the GPU */
       background:
-        conic-gradient(from 200deg at 60% 45%, transparent 0deg, rgba(168, 85, 247, 0.16) 60deg, transparent 120deg, rgba(57, 255, 136, 0.10) 200deg, transparent 260deg, rgba(255, 138, 31, 0.09) 320deg, transparent 360deg);
-      filter: blur(40px);
+        radial-gradient(closest-side at 38% 35%, rgba(168, 85, 247, 0.20), transparent),
+        radial-gradient(closest-side at 68% 62%, rgba(57, 255, 136, 0.12), transparent),
+        radial-gradient(closest-side at 58% 28%, rgba(255, 138, 31, 0.10), transparent);
+      will-change: transform;
       animation: spin 120s linear infinite;
     }
     @keyframes spin { to { transform: rotate(360deg); } }
@@ -69,14 +73,14 @@
       animation: drift var(--dur, 14s) ease-in-out var(--delay, 0s) infinite alternate;
     }
     @keyframes drift {
-      from { transform: translate(0, 0) rotate(var(--r0, 0deg)); }
-      to   { transform: translate(var(--dx, 10px), var(--dy, -24px)) rotate(var(--r1, 20deg)); }
+      from { transform: translate3d(0, 0, 0) rotate(var(--r0, 0deg)); }
+      to   { transform: translate3d(var(--dx, 10px), var(--dy, -24px), 0) rotate(var(--r1, 20deg)); }
     }
-    .floater.emoji { filter: drop-shadow(0 0 8px rgba(255, 200, 60, 0.35)); }
+    /* Glow is a soft halo painted once (no per-frame filter) */
+    .floater.emoji { background: radial-gradient(closest-side, rgba(255, 200, 60, 0.28), transparent); border-radius: 50%; }
     .floater.leaf svg { display: block; width: 100%; height: 100%; }
-    .floater.leaf { filter: drop-shadow(0 0 10px currentColor); }
     .floater.item svg { display: block; width: 100%; height: 100%; }
-    .floater.item { filter: drop-shadow(0 0 8px rgba(255, 138, 31, 0.45)); }
+    .floater.item { background: radial-gradient(closest-side, rgba(255, 138, 31, 0.22), transparent); }
     .floater.word {
       font-weight: 900;
       letter-spacing: -0.02em;
@@ -96,14 +100,15 @@
       border-radius: 2px;
       opacity: 0;
       transform: rotate(-30deg);
+      will-change: transform, opacity;
       animation: shoot 9s linear infinite;
     }
     .shooting-star:nth-of-type(2) { animation-delay: 4.5s; animation-duration: 11s; }
     @keyframes shoot {
-      0%   { opacity: 0; translate: 0 0; }
+      0%   { opacity: 0; transform: translate3d(0, 0, 0) rotate(-30deg); }
       2%   { opacity: 1; }
-      10%  { opacity: 0; translate: -420px 240px; }
-      100% { opacity: 0; translate: -420px 240px; }
+      10%  { opacity: 0; transform: translate3d(-420px, 240px, 0) rotate(-30deg); }
+      100% { opacity: 0; transform: translate3d(-420px, 240px, 0) rotate(-30deg); }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -156,7 +161,9 @@
       width: 72px;
       height: 72px;
       color: var(--green);
-      filter: drop-shadow(0 0 14px rgba(57, 255, 136, 0.55));
+      background: radial-gradient(closest-side, rgba(57, 255, 136, 0.35), transparent);
+      border-radius: 50%;
+      will-change: transform;
       animation: beat 1.6s ease-in-out infinite;
     }
     @keyframes beat {
@@ -267,7 +274,7 @@
     /* Keep text readable over the galaxy */
     .slogan, h1, .sub, footer { text-shadow: 0 2px 12px rgba(0, 0, 0, 0.95), 0 0 2px rgba(0, 0, 0, 0.9); }
     .sub { color: #d4d4d8; }
-    .btn { background: rgba(13, 13, 16, 0.92); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+    .btn { background: rgba(13, 13, 16, 0.95); }
     .btn.primary { background: linear-gradient(135deg, var(--green-dim), var(--green)); }
 
     /* Real brand colours for each icon */
@@ -546,7 +553,7 @@
       var rand = function (a, b) { return a + Math.random() * (b - a); };
 
       // Spread items over a grid with jitter so they fill the screen evenly
-      var cols = 4, rows = 10, kinds = [];
+      var cols = 4, rows = 6, kinds = [];
       for (var i = 0; i < cols * rows; i++) kinds.push(['leaf', 'emoji', 'item', 'emoji', 'logo', 'word', 'leaf', 'emoji', 'item', 'emoji'][i % 10]);
       kinds.sort(function () { return Math.random() - 0.5; });
 
@@ -559,7 +566,10 @@
           var size = rand(26, 58);
           el.innerHTML = leafSVG;
           el.style.width = size + 'px'; el.style.height = size * 0.7 + 'px';
-          el.style.color = pick(leafColors);
+          var leafColor = pick(leafColors);
+          el.style.color = leafColor;
+          // Soft glow painted once as a halo (no per-frame filter)
+          el.style.background = 'radial-gradient(closest-side, ' + leafColor + '40, transparent)';
           el.style.opacity = rand(0.35, 0.7);
         } else if (kind === 'item') {
           var it = items[i % items.length]();
