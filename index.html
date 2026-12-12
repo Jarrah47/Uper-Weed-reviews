@@ -37,6 +37,7 @@
       z-index: 0;
       overflow: hidden;
       pointer-events: none;
+      contain: strict;
       background:
         radial-gradient(ellipse 60% 40% at 15% 10%, rgba(168, 85, 247, 0.45), transparent 70%),
         radial-gradient(ellipse 55% 35% at 90% 35%, rgba(57, 255, 136, 0.22), transparent 70%),
@@ -55,9 +56,12 @@
     .galaxy .nebula {
       position: absolute;
       inset: -20%;
+      /* Soft blobs (no blur filter) that rotate on the GPU */
       background:
-        conic-gradient(from 200deg at 60% 45%, transparent 0deg, rgba(168, 85, 247, 0.16) 60deg, transparent 120deg, rgba(57, 255, 136, 0.10) 200deg, transparent 260deg, rgba(255, 138, 31, 0.09) 320deg, transparent 360deg);
-      filter: blur(40px);
+        radial-gradient(closest-side at 38% 35%, rgba(168, 85, 247, 0.20), transparent),
+        radial-gradient(closest-side at 68% 62%, rgba(57, 255, 136, 0.12), transparent),
+        radial-gradient(closest-side at 58% 28%, rgba(255, 138, 31, 0.10), transparent);
+      will-change: transform;
       animation: spin 120s linear infinite;
     }
     @keyframes spin { to { transform: rotate(360deg); } }
@@ -69,14 +73,14 @@
       animation: drift var(--dur, 14s) ease-in-out var(--delay, 0s) infinite alternate;
     }
     @keyframes drift {
-      from { transform: translate(0, 0) rotate(var(--r0, 0deg)); }
-      to   { transform: translate(var(--dx, 10px), var(--dy, -24px)) rotate(var(--r1, 20deg)); }
+      from { transform: translate3d(0, 0, 0) rotate(var(--r0, 0deg)); }
+      to   { transform: translate3d(var(--dx, 10px), var(--dy, -24px), 0) rotate(var(--r1, 20deg)); }
     }
-    .floater.emoji { filter: drop-shadow(0 0 8px rgba(255, 200, 60, 0.35)); }
+    /* Glow is a soft halo painted once (no per-frame filter) */
+    .floater.emoji { background: radial-gradient(closest-side, rgba(255, 200, 60, 0.28), transparent); border-radius: 50%; }
     .floater.leaf svg { display: block; width: 100%; height: 100%; }
-    .floater.leaf { filter: drop-shadow(0 0 10px currentColor); }
     .floater.item svg { display: block; width: 100%; height: 100%; }
-    .floater.item { filter: drop-shadow(0 0 8px rgba(255, 138, 31, 0.45)); }
+    .floater.item { background: radial-gradient(closest-side, rgba(255, 138, 31, 0.22), transparent); }
     .floater.word {
       font-weight: 900;
       letter-spacing: -0.02em;
@@ -96,14 +100,15 @@
       border-radius: 2px;
       opacity: 0;
       transform: rotate(-30deg);
+      will-change: transform, opacity;
       animation: shoot 9s linear infinite;
     }
     .shooting-star:nth-of-type(2) { animation-delay: 4.5s; animation-duration: 11s; }
     @keyframes shoot {
-      0%   { opacity: 0; translate: 0 0; }
+      0%   { opacity: 0; transform: translate3d(0, 0, 0) rotate(-30deg); }
       2%   { opacity: 1; }
-      10%  { opacity: 0; translate: -420px 240px; }
-      100% { opacity: 0; translate: -420px 240px; }
+      10%  { opacity: 0; transform: translate3d(-420px, 240px, 0) rotate(-30deg); }
+      100% { opacity: 0; transform: translate3d(-420px, 240px, 0) rotate(-30deg); }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -156,7 +161,9 @@
       width: 72px;
       height: 72px;
       color: var(--green);
-      filter: drop-shadow(0 0 14px rgba(57, 255, 136, 0.55));
+      background: radial-gradient(closest-side, rgba(57, 255, 136, 0.35), transparent);
+      border-radius: 50%;
+      will-change: transform;
       animation: beat 1.6s ease-in-out infinite;
     }
     @keyframes beat {
@@ -267,7 +274,7 @@
     /* Keep text readable over the galaxy */
     .slogan, h1, .sub, footer { text-shadow: 0 2px 12px rgba(0, 0, 0, 0.95), 0 0 2px rgba(0, 0, 0, 0.9); }
     .sub { color: #d4d4d8; }
-    .btn { background: rgba(13, 13, 16, 0.92); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+    .btn { background: rgba(13, 13, 16, 0.95); }
     .btn.primary { background: linear-gradient(135deg, var(--green-dim), var(--green)); }
 
     /* Real brand colours for each icon */
@@ -353,6 +360,26 @@
       .btn.primary { font-size: 1.02rem; padding: 14px 16px; gap: 12px; }
       .btn.primary .label small { font-size: 0.78rem; }
     }
+
+    /* ---------- Tap hearts ---------- */
+    .tap-hearts {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      overflow: hidden;
+      contain: strict;
+    }
+    .tap-heart {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 18px;
+      height: 18px;
+      margin: -9px 0 0 -9px;
+      will-change: transform, opacity;
+    }
+    .tap-heart svg { display: block; width: 100%; height: 100%; }
   </style>
 </head>
 <body>
@@ -546,7 +573,7 @@
       var rand = function (a, b) { return a + Math.random() * (b - a); };
 
       // Spread items over a grid with jitter so they fill the screen evenly
-      var cols = 4, rows = 10, kinds = [];
+      var cols = 4, rows = 6, kinds = [];
       for (var i = 0; i < cols * rows; i++) kinds.push(['leaf', 'emoji', 'item', 'emoji', 'logo', 'word', 'leaf', 'emoji', 'item', 'emoji'][i % 10]);
       kinds.sort(function () { return Math.random() - 0.5; });
 
@@ -559,7 +586,10 @@
           var size = rand(26, 58);
           el.innerHTML = leafSVG;
           el.style.width = size + 'px'; el.style.height = size * 0.7 + 'px';
-          el.style.color = pick(leafColors);
+          var leafColor = pick(leafColors);
+          el.style.color = leafColor;
+          // Soft glow painted once as a halo (no per-frame filter)
+          el.style.background = 'radial-gradient(closest-side, ' + leafColor + '40, transparent)';
           el.style.opacity = rand(0.35, 0.7);
         } else if (kind === 'item') {
           var it = items[i % items.length]();
@@ -590,6 +620,51 @@
         el.style.setProperty('--r1', rand(-25, 25) + 'deg');
         box.appendChild(el);
       });
+    })();
+  </script>
+  <!-- Hearts that burst from wherever someone taps or clicks -->
+  <div class="tap-hearts" id="tapHearts" aria-hidden="true"></div>
+  <script>
+    (function () {
+      var layer = document.getElementById('tapHearts');
+      if (!layer || !layer.animate) return;
+      if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+      var colors = ['#39ff88', '#1fbf62', '#a855f7', '#c084fc'];
+      var PER_BURST = 8, MAX_LIVE = 40, live = 0;
+      var heartPath = 'M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z';
+
+      function burst(x, y) {
+        var n = Math.min(PER_BURST, MAX_LIVE - live);
+        for (var i = 0; i < n; i++) {
+          var el = document.createElement('span');
+          el.className = 'tap-heart';
+          el.innerHTML = '<svg viewBox="0 0 24 24"><path fill="' + colors[i % colors.length] + '" d="' + heartPath + '"/></svg>';
+          var size = 0.6 + Math.random() * 0.7;            // scale 0.6-1.3
+          var spread = (Math.random() - 0.5) * 120;         // sideways drift
+          var rise = 90 + Math.random() * 90;               // how far it floats up
+          var tilt = (Math.random() - 0.5) * 50;
+          var start = 'translate3d(' + x + 'px,' + y + 'px,0) scale(' + (size * 0.4) + ')';
+          var mid = 'translate3d(' + (x + spread * 0.5) + 'px,' + (y - rise * 0.45) + 'px,0) scale(' + size + ') rotate(' + (tilt * 0.5) + 'deg)';
+          var end = 'translate3d(' + (x + spread) + 'px,' + (y - rise) + 'px,0) scale(' + (size * 0.9) + ') rotate(' + tilt + 'deg)';
+          el.style.transform = start;
+          layer.appendChild(el);
+          live++;
+          var anim = el.animate([
+            { transform: start, opacity: 0 },
+            { transform: mid, opacity: 1, offset: 0.3 },
+            { transform: end, opacity: 0 }
+          ], { duration: 900 + Math.random() * 500, easing: 'cubic-bezier(.2,.7,.3,1)', delay: Math.random() * 80, fill: 'backwards' });
+          anim.onfinish = anim.oncancel = (function (node) {
+            return function () { node.remove(); live--; };
+          })(el);
+        }
+      }
+
+      document.addEventListener('pointerdown', function (e) {
+        if (e.button > 0) return;   // left click / touch only
+        burst(e.clientX, e.clientY);
+      }, { passive: true });
     })();
   </script>
 </body>
