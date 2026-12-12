@@ -28,12 +28,90 @@
       min-height: 100dvh;
       display: flex;
       justify-content: center;
-      background-image:
-        radial-gradient(circle at 15% 0%, rgba(168, 85, 247, 0.28), transparent 45%),
-        radial-gradient(circle at 90% 100%, rgba(57, 255, 136, 0.18), transparent 45%);
-      background-attachment: fixed;
     }
+
+    /* ---------- Galaxy background ---------- */
+    .galaxy {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      pointer-events: none;
+      background:
+        radial-gradient(ellipse 60% 40% at 15% 10%, rgba(168, 85, 247, 0.45), transparent 70%),
+        radial-gradient(ellipse 55% 35% at 90% 35%, rgba(57, 255, 136, 0.22), transparent 70%),
+        radial-gradient(ellipse 60% 40% at 20% 70%, rgba(255, 138, 31, 0.18), transparent 70%),
+        radial-gradient(ellipse 70% 45% at 85% 95%, rgba(109, 40, 217, 0.45), transparent 70%),
+        #000;
+    }
+    .galaxy canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+    /* Dim the middle so the headline and buttons stay easy to read; edges stay vivid */
+    .galaxy::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.6) 22%, rgba(0, 0, 0, 0.6) 78%, transparent 100%);
+    }
+    .galaxy .nebula {
+      position: absolute;
+      inset: -20%;
+      background:
+        conic-gradient(from 200deg at 60% 45%, transparent 0deg, rgba(168, 85, 247, 0.16) 60deg, transparent 120deg, rgba(57, 255, 136, 0.10) 200deg, transparent 260deg, rgba(255, 138, 31, 0.09) 320deg, transparent 360deg);
+      filter: blur(40px);
+      animation: spin 120s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .floater {
+      position: absolute;
+      line-height: 1;
+      will-change: transform;
+      animation: drift var(--dur, 14s) ease-in-out var(--delay, 0s) infinite alternate;
+    }
+    @keyframes drift {
+      from { transform: translate(0, 0) rotate(var(--r0, 0deg)); }
+      to   { transform: translate(var(--dx, 10px), var(--dy, -24px)) rotate(var(--r1, 20deg)); }
+    }
+    .floater.emoji { filter: drop-shadow(0 0 8px rgba(255, 200, 60, 0.35)); }
+    .floater.leaf svg { display: block; width: 100%; height: 100%; }
+    .floater.leaf { filter: drop-shadow(0 0 10px currentColor); }
+    .floater.word {
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+      background: linear-gradient(90deg, var(--green), var(--purple), var(--orange));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .floater.mini.uw-logo { box-shadow: 0 0 0 1.5px var(--green-dim), 0 0 16px rgba(57, 255, 136, 0.4); }
+
+    .shooting-star {
+      position: absolute;
+      width: 120px;
+      height: 2px;
+      background: linear-gradient(90deg, rgba(255, 255, 255, 0.9), transparent);
+      border-radius: 2px;
+      opacity: 0;
+      transform: rotate(-30deg);
+      animation: shoot 9s linear infinite;
+    }
+    .shooting-star:nth-of-type(2) { animation-delay: 4.5s; animation-duration: 11s; }
+    @keyframes shoot {
+      0%   { opacity: 0; translate: 0 0; }
+      2%   { opacity: 1; }
+      10%  { opacity: 0; translate: -420px 240px; }
+      100% { opacity: 0; translate: -420px 240px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .floater, .galaxy .nebula, .shooting-star { animation: none; }
+      .shooting-star { display: none; }
+    }
+
     main {
+      position: relative;
+      z-index: 1;
       width: 100%;
       max-width: 440px;
       padding: calc(40px + env(safe-area-inset-top)) 22px calc(32px + env(safe-area-inset-bottom));
@@ -183,6 +261,12 @@
       line-height: 1.6;
     }
     footer strong { color: var(--purple); font-weight: 700; }
+    /* Keep text readable over the galaxy */
+    .slogan, h1, .sub, footer { text-shadow: 0 2px 12px rgba(0, 0, 0, 0.95), 0 0 2px rgba(0, 0, 0, 0.9); }
+    .sub { color: #d4d4d8; }
+    .btn { background: rgba(13, 13, 16, 0.92); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+    .btn.primary { background: linear-gradient(135deg, var(--green-dim), var(--green)); }
+
     /* Real brand colours for each icon */
     .btn .icon.i-google    { background: #fff; }
     .btn .icon.i-facebook  { background: #1877f2; color: #fff; }
@@ -227,6 +311,14 @@
   </style>
 </head>
 <body>
+  <!-- Galaxy background: stars, nebula, floating leaves, smileys and Uper Weed logos -->
+  <div class="galaxy" aria-hidden="true">
+    <div class="nebula"></div>
+    <canvas id="stars"></canvas>
+    <span class="shooting-star" style="top: 12%; left: 95%;"></span>
+    <span class="shooting-star" style="top: 48%; left: 105%;"></span>
+    <div id="floaters"></div>
+  </div>
   <main>
     <span class="uw-logo top-logo" role="img" aria-label="Uper Weed logo"></span>
     <div class="logo">Uper Weed</div>
@@ -331,5 +423,92 @@
       The Future of Cannabis
     </footer>
   </main>
+  <script>
+    (function () {
+      // Starfield
+      var canvas = document.getElementById('stars');
+      var ctx = canvas.getContext('2d');
+      function drawStars() {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var w = window.innerWidth, h = window.innerHeight;
+        canvas.width = w * dpr; canvas.height = h * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, w, h);
+        var count = Math.round(w * h / 1800);
+        var tints = ['255,255,255', '255,255,255', '200,170,255', '170,255,210', '255,210,160'];
+        for (var i = 0; i < count; i++) {
+          var r = Math.random() < 0.08 ? Math.random() * 1.6 + 0.9 : Math.random() * 0.9 + 0.2;
+          ctx.fillStyle = 'rgba(' + tints[i % tints.length] + ',' + (Math.random() * 0.7 + 0.3) + ')';
+          ctx.beginPath();
+          ctx.arc(Math.random() * w, Math.random() * h, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      drawStars();
+      var lastW = window.innerWidth;
+      window.addEventListener('resize', function () {
+        if (Math.abs(window.innerWidth - lastW) > 40) { lastW = window.innerWidth; drawStars(); }
+      });
+
+      // Cannabis leaf drawn from seven leaflets
+      var leaflets = [[-80, 20], [-52, 32], [-25, 42], [0, 48], [25, 42], [52, 32], [80, 20]];
+      var leafSVG = '<svg viewBox="-50 -55 100 70"><g fill="currentColor">' +
+        leaflets.map(function (l) {
+          // Thin, pointed leaflet (lens shape) so it reads as a cannabis leaf
+          var L = l[1], w = L / 6 + 1.5;
+          return '<path d="M0 0 Q' + w + ' ' + (-L * 0.45) + ' 0 ' + (-L) + ' Q' + (-w) + ' ' + (-L * 0.45) + ' 0 0Z" transform="rotate(' + l[0] + ')"/>';
+        }).join('') +
+        '<rect x="-1.5" y="0" width="3" height="14" rx="1.5"/></g></svg>';
+
+      var emojis = ['😊', '😎', '🤩', '😄', '🥳', '😌', '😁', '🤗', '✨', '💚', '💜', '🚀', '🌈', '😋'];
+      var leafColors = ['#39ff88', '#39ff88', '#1fbf62', '#a855f7', '#ff8a1f'];
+      var words = ['Uper Weed', 'UPER WEED', 'Uper Weed 💚', 'The Future of Cannabis'];
+
+      var box = document.getElementById('floaters');
+      var pick = function (a) { return a[Math.floor(Math.random() * a.length)]; };
+      var rand = function (a, b) { return a + Math.random() * (b - a); };
+
+      // Spread items over a grid with jitter so they fill the screen evenly
+      var cols = 4, rows = 9, kinds = [];
+      for (var i = 0; i < cols * rows; i++) kinds.push(['leaf', 'emoji', 'leaf', 'emoji', 'logo', 'word'][i % 6]);
+      kinds.sort(function () { return Math.random() - 0.5; });
+
+      kinds.forEach(function (kind, i) {
+        var el = document.createElement('span');
+        var x = ((i % cols) + rand(0.1, 0.9)) / cols * 100;
+        var y = (Math.floor(i / cols) + rand(0.1, 0.9)) / rows * 100;
+        el.className = 'floater ' + kind;
+        if (kind === 'leaf') {
+          var size = rand(26, 58);
+          el.innerHTML = leafSVG;
+          el.style.width = size + 'px'; el.style.height = size * 0.7 + 'px';
+          el.style.color = pick(leafColors);
+          el.style.opacity = rand(0.35, 0.7);
+        } else if (kind === 'emoji') {
+          el.textContent = pick(emojis);
+          el.style.fontSize = rand(20, 38) + 'px';
+          el.style.opacity = rand(0.5, 0.85);
+        } else if (kind === 'logo') {
+          var ls = rand(30, 50);
+          el.className = 'floater mini uw-logo';
+          el.style.width = ls + 'px'; el.style.height = ls + 'px';
+          el.style.opacity = rand(0.45, 0.75);
+        } else {
+          el.textContent = pick(words);
+          el.style.fontSize = rand(11, 16) + 'px';
+          el.style.opacity = rand(0.3, 0.5);
+        }
+        el.style.left = 'calc(' + x + '% - 20px)';
+        el.style.top = 'calc(' + y + '% - 20px)';
+        el.style.setProperty('--dur', rand(9, 18) + 's');
+        el.style.setProperty('--delay', -rand(0, 18) + 's');
+        el.style.setProperty('--dx', rand(-18, 18) + 'px');
+        el.style.setProperty('--dy', rand(-34, -12) + 'px');
+        el.style.setProperty('--r0', rand(-25, 25) + 'deg');
+        el.style.setProperty('--r1', rand(-25, 25) + 'deg');
+        box.appendChild(el);
+      });
+    })();
+  </script>
 </body>
 </html>
